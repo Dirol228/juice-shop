@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import crypto from 'node:crypto'
 import { AddressModel } from '../models/address'
 import { PasskeyModel } from '../models/passkey'
 import { BasketModel } from '../models/basket'
@@ -189,10 +190,16 @@ async function createUsers () {
     users.map(async ({ username, email, password, customDomain, key, role, deletedFlag, profileImage, securityQuestion, feedback, address, card, totpSecret, passkeys, lastLoginIp = '' }) => {
       try {
         const completeEmail = customDomain ? email : `${email}@${config.get<string>('application.domain')}`
+        // SECURITY FIX (V3, CWE-521/CWE-798): the OAuth demo account "bjoernGoogle" used to ship
+        // with a predictable password (base64 of its own e-mail address, reversed). That account
+        // now gets a strong random password generated at seed time, never stored in the repo.
+        const finalPassword = key === 'bjoernGoogle'
+          ? crypto.randomBytes(24).toString('base64url')
+          : password
         const user = await UserModel.create({
           username,
           email: completeEmail,
-          password,
+          password: finalPassword,
           role,
           deluxeToken: role === security.roles.deluxe ? security.deluxeToken(completeEmail) : '',
           profileImage: `assets/public/images/uploads/${profileImage ?? (role === security.roles.admin ? 'defaultAdmin.png' : 'default.svg')}`,
