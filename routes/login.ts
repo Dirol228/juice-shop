@@ -31,16 +31,21 @@ export function login () {
 
   return (req: Request, res: Response, next: NextFunction) => {
     verifyPreLoginChallenges(req) // vuln-code-snippet hide-line
-    models.sequelize.query('SELECT * FROM Users WHERE email = :email AND password = :password AND deletedAt IS NULL', {
+    models.sequelize.query('SELECT * FROM Users WHERE email = :email AND deletedAt IS NULL', {
       replacements: {
-        email: req.body.email ?? '',
-        password: security.hash(req.body.password ?? '')
+        email: req.body.email ?? ''
       },
       model: UserModel,
       plain: true
     })
       .then((authenticatedUser) => { // vuln-code-snippet neutral-line loginAdminChallenge loginBenderChallenge loginJimChallenge
         const user = utils.queryResultToJson(authenticatedUser)
+        // SECURITY FIX (V4, CWE-328/CWE-916): password is now checked with bcrypt's
+        // constant-time compare instead of comparing a plain MD5 hash inside the SQL query.
+        if (user.data?.id && !security.verifyPassword(req.body.password ?? '', user.data.password)) {
+          res.status(401).send(res.__('Invalid email or password.'))
+          return
+        }
         if (user.data?.id && user.data.totpSecret !== '') {
           res.status(401).json({
             status: 'totp_token_required',
@@ -88,4 +93,3 @@ export function login () {
     }
   }
 }
-

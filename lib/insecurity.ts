@@ -5,6 +5,7 @@
 
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+import bcrypt from 'bcrypt'
 import { type Request, type Response, type NextFunction } from 'express'
 import { type UserModel } from '@juice-shop/models/user'
 import expressJwt from 'express-jwt'
@@ -46,7 +47,14 @@ interface IAuthenticatedUsers {
   updateFrom: (req: Request, user: ResponseWithUser) => any
 }
 
-export const hash = (data: string) => crypto.createHash('md5').update(data).digest('hex')
+export const hash = (data: string) => bcrypt.hashSync(data, 12)
+export const verifyPassword = (plain: string, hashed: string) => {
+  try {
+    return bcrypt.compareSync(plain, hashed)
+  } catch {
+    return false
+  }
+}
 export const hmac = (data: string) => crypto.createHmac('sha256', 'pa4qacea4VK9t9nGv7yZtwmj').update(data).digest('hex')
 
 export const cutOffPoisonNullByte = (str: string) => {
